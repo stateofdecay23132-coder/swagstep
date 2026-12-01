@@ -4,7 +4,7 @@ import { Btn, Label, Reveal } from "../components/ui";
 import { IconArrowRight } from "../components/icons";
 
 export function About() {
-  const { m } = useLang();
+  const { m, lang } = useLang();
 
   return (
     <div className="pb-20">
@@ -23,9 +23,9 @@ export function About() {
           <Reveal delay={140}>
             <dl className="grid grid-cols-3 gap-4 border-t border-ink-line pt-5">
               {[
-                { value: "2019", label: "Est." },
-                { value: "12", label: "Styles" },
-                { value: "1,700", label: "Repairs" },
+                { value: "2019", label: lang === "ru" ? "Осн." : "Est." },
+                { value: "12", label: lang === "ru" ? "Моделей" : "Styles" },
+                { value: "1,700", label: lang === "ru" ? "Ремонтов" : "Repairs" },
               ].map((stat) => (
                 <div key={stat.label}>
                   <dt className="font-display text-2xl font-bold tracking-[-0.02em]">{stat.value}</dt>

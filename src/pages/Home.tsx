@@ -9,7 +9,12 @@ import { useUI } from "../store/ui";
 import { IconArrowRight, IconArrowUpRight, IconChat, IconRotate, IconTruck } from "../components/icons";
 import type { Category } from "../types";
 
-const DROP_END = new Date("2026-12-01T20:00:00Z").getTime();
+const DROP_END = Date.now() + 14 * 86_400_000 + 6 * 3_600_000;
+
+const MARQUEE_ITEMS = {
+  en: ["Drop 04 — live now", "Free shipping over $150", "Small runs only", "Repairs for two years", "SS26 lookbook out now"],
+  ru: ["Дроп 04 — уже в продаже", "Бесплатная доставка от $150", "Только малые тиражи", "Гарантия и ремонт 2 года", "Лукбук SS26 уже вышел"],
+} as const;
 
 function useCountdown(target: number) {
   const [now, setNow] = useState(() => Date.now());
@@ -150,7 +155,7 @@ export function Home() {
         <div className="marquee-track py-3">
           {[0, 1].map((dup) => (
             <div key={dup} className="flex shrink-0 items-center" aria-hidden={dup === 1}>
-              {["Drop 04 — live now", "Free shipping over $150", "Small runs only", "Repairs for two years", "SS26 lookbook out now"].map(
+              {MARQUEE_ITEMS[lang].map(
                 (text) => (
                   <span key={text + dup} className="flex items-center whitespace-nowrap">
                     <span className="eyebrow px-5 text-[11px]">{text}</span>
