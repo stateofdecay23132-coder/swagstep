@@ -1,9 +1,9 @@
 /**
  * POST /api/order
  *
- * Receives a checkout payload from the storefront, validates it, and (when
- * RESEND_API_KEY is configured) sends a confirmation email to the customer and
- * a notification to the shop inbox.
+ * Receives a checkout payload from the storefront, validates it, persists it to
+ * Supabase `public.orders` when configured, and (when RESEND_API_KEY is set)
+ * sends a confirmation email to the customer and a notification to the shop inbox.
  *
  * Runs as a Vercel serverless function (Node runtime).
  */
@@ -23,7 +23,7 @@ function renderEmail(order) {
     .map(
       (line) =>
         `<tr><td style="padding:6px 0">${line.productId} · US ${line.size} · ×${line.qty}</td><td align="right">${formatMoney(
-          line.price * line.qty,
+          (line.price || 0) * line.qty,
         )}</td></tr>`,
     )
     .join("");
@@ -45,6 +45,45 @@ function renderEmail(order) {
   </body></html>`;
 }
 
+async function persistToSupabase(order) {
+  const supabaseUrl = (process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || "").trim().replace(/\/$/, "");
+  const supabaseKey = (process.env.SUPABASE_ANON_KEY || process.env.VITE_SUPABASE_ANON_KEY || "").trim();
+  if (!supabaseUrl || !supabaseKey) return false;
+
+  try {
+    const row = {
+      customer_email: order.email,
+      customer_name: `${order.firstName} ${order.lastName}`.trim(),
+      items: (order.lines || []).map((line) => ({
+        id: line.id,
+        productId: line.productId,
+        size: line.size,
+        color: line.color,
+        qty: line.qty,
+      })),
+      total_price: Math.round(Number(order.total) || 0),
+      status: "new",
+      customer_address: `${order.address}, ${order.city} ${order.zip}, ${order.country}`,
+      customer_phone: order.phone || "",
+    };
+
+    const response = await fetch(`${supabaseUrl}/rest/v1/orders`, {
+      method: "POST",
+      headers: {
+        apikey: supabaseKey,
+        Authorization: `Bearer ${supabaseKey}`,
+        "Content-Type": "application/json",
+        Prefer: "return=minimal",
+      },
+      body: JSON.stringify(row),
+    });
+    return response.ok;
+  } catch (err) {
+    console.error("supabase insert failed", err);
+    return false;
+  }
+}
+
 export default async function handler(req, res) {
   if (req.method !== "POST") {
     res.setHeader("Allow", "POST");
@@ -62,6 +101,7 @@ export default async function handler(req, res) {
   if (!Array.isArray(order.lines) || order.lines.length === 0) return bad(res, 400, "Empty cart");
 
   const id = String(order.id || `SW-${Date.now().toString(36).toUpperCase()}`);
+  const savedToDb = await persistToSupabase({ ...order, id });
 
   const apiKey = process.env.RESEND_API_KEY;
   const to = process.env.SHOP_INBOX;
@@ -72,7 +112,7 @@ export default async function handler(req, res) {
       from,
       to: [order.email],
       subject: `SWAGSTEP — order ${id}`,
-      html: renderEmail(order),
+      html: renderEmail({ ...order, id }),
     };
 
     try {
@@ -93,10 +133,10 @@ export default async function handler(req, res) {
       console.error("resend failed", error);
     }
   } else {
-    console.log("order received (no RESEND_API_KEY configured)", id, order.email);
+    console.log("order received (no RESEND_API_KEY configured)", id, order.email, { savedToDb });
   }
 
-  return res.status(200).json({ ok: true, id });
+  return res.status(200).json({ ok: true, id, savedToDb });
 }
 
 function safeParse(value) {

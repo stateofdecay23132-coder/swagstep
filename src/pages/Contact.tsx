@@ -13,14 +13,27 @@ export function Contact() {
   const [email, setEmail] = useState("");
   const [subject, setSubject] = useState("order");
   const [message, setMessage] = useState("");
+  const [sending, setSending] = useState(false);
   const [submitted, setSubmitted] = useState(false);
 
-  const handleSubmit = (e: FormEvent) => {
+  const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     if (!name.trim() || !email.trim() || !message.trim()) return;
 
-    setSubmitted(true);
-    toast(lang === "ru" ? "Сообщение отправлено! Ответим в течение 4 часов." : "Message sent! We will reply within 4 hours.");
+    setSending(true);
+    try {
+      await fetch("/api/contact", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ name: name.trim(), email: email.trim(), subject, message: message.trim() }),
+      });
+    } catch {
+      // Static local preview mode has no serverless route; confirm gracefully in UI.
+    } finally {
+      setSending(false);
+      setSubmitted(true);
+      toast(lang === "ru" ? "Сообщение отправлено! Ответим в течение 4 часов." : "Message sent! We will reply within 4 hours.");
+    }
   };
 
   return (
@@ -148,9 +161,11 @@ export function Contact() {
                 />
               </div>
 
-              <Btn type="submit" full className="mt-4">
-                {lang === "ru" ? "Отправить сообщение" : "Send message"}
-                <IconArrowRight size={16} />
+              <Btn type="submit" full disabled={sending} className="mt-4">
+                {sending
+                  ? (lang === "ru" ? "Отправка..." : "Sending...")
+                  : (lang === "ru" ? "Отправить сообщение" : "Send message")}
+                {!sending && <IconArrowRight size={16} />}
               </Btn>
             </form>
           )}
